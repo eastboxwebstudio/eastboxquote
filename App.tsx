@@ -224,9 +224,6 @@ const Footer = ({ language, onOpenAdmin }: { language: Language, onOpenAdmin: ()
           <a href="https://wa.me/60122211478" className="hover:text-white transition-colors">{t.footer.whatsapp}</a>
         </div>
         <div className="flex items-center gap-4 text-sm">
-          <button onClick={onOpenAdmin} className="flex items-center gap-1 hover:text-indigo-400 transition-colors">
-            <Lock size={12} /> {t.footer.staffAccess}
-          </button>
           <span>© 2026 Eastbox Web Studio.(CA0294632-T)</span>
         </div>
       </div>
@@ -309,6 +306,16 @@ function App() {
   const [leadCaptured, setLeadCaptured] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Check for hidden admin access
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('portal') === 'eastbox-admin') {
+      setView('admin');
+      // Clean up URL
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   // Initialize chat message based on language
   useEffect(() => {

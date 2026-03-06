@@ -1,15 +1,5 @@
-import { GoogleGenAI, Schema, Type } from "@google/genai";
+import { Schema, Type } from "@google/genai";
 import { AIResponse } from "../types";
-
-// Support both standard process.env (Node) and Vite's import.meta.env
-// Note: In Vite, we configured define in vite.config.ts to handle process.env.API_KEY and process.env.GEMINI_API_KEY
-const apiKey = process.env.GEMINI_API_KEY || process.env.API_KEY || (import.meta as any).env?.VITE_API_KEY;
-
-if (!apiKey) {
-  console.error("API_KEY is missing. Please set it in your .env file or Cloudflare Pages settings.");
-}
-
-const ai = new GoogleGenAI({ apiKey: apiKey || "DUMMY_KEY" });
 
 // Define the response schema to ensure structured JSON output
 const responseSchema: Schema = {
@@ -61,14 +51,6 @@ export const processUserRequest = async (
   language: 'en' | 'ms'
 ): Promise<AIResponse> => {
   
-  if (!apiKey) {
-    return {
-      status: "NEEDS_INFO",
-      message: "System Error: API Key is missing. Please contact the administrator.",
-      questions: []
-    };
-  }
-
   const langInstruction = language === 'ms' 
     ? "The user is using Bahasa Melayu. You MUST reply, ask questions, and write descriptions in Bahasa Melayu (Malay). Use professional yet approachable Malay." 
     : "The user is using English. Reply in English.";
@@ -98,7 +80,6 @@ ${langInstruction}
 `;
 
   try {
-    // Using gemini-3-flash-preview as per coding guidelines for text tasks
     const model = "gemini-3-flash-preview"; 
 
     const contents = conversationHistory.map(msg => ({
@@ -106,17 +87,31 @@ ${langInstruction}
       parts: [{ text: msg.content }]
     }));
 
-    const response = await ai.models.generateContent({
-      model: model,
-      config: {
-        systemInstruction: systemInstruction,
-        responseMimeType: "application/json",
-        responseSchema: responseSchema,
+    // Call our server-side API instead of Google SDK directly
+    const response = await fetch("/api/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
       },
-      contents: contents
+      body: JSON.stringify({
+        model: model,
+        config: {
+          systemInstruction: systemInstruction,
+          responseMimeType: "application/json",
+          responseSchema: responseSchema,
+        },
+        contents: contents
+      })
     });
 
-    const text = response.text;
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.error || "Failed to generate content");
+    }
+
+    const data = await response.json();
+    const text = data.text;
+    
     if (!text) {
       throw new Error("Empty response from AI");
     }
